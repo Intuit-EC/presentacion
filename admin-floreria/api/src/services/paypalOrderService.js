@@ -80,6 +80,9 @@ function getMissingCheckoutFields({
   observations,
   total,
 }) {
+  // El mensaje de la tarjeta y las observaciones son opcionales: exigirlos
+  // bloqueaba el pago de productos que ni siquiera llevan tarjeta (perfumes,
+  // desayunos, regalos) o de quien simplemente no tiene nada que anotar.
   return [
     [receiverName, "nombre de quien recibe"],
     [receiverPhone, "teléfono de quien recibe"],
@@ -89,8 +92,6 @@ function getMissingCheckoutFields({
     [deliveryDateTime, "hora de entrega"],
     [exactAddress, "dirección exacta"],
     [sector, "sector"],
-    [cardMessage, "mensaje para la tarjeta"],
-    [observations, "observaciones"],
     [total, "total"],
   ]
     .filter(([value]) => !String(value ?? "").trim())

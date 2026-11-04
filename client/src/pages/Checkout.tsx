@@ -417,19 +417,18 @@ export default function Checkout() {
       deliveryDateTime,
       address,
       sector,
-      cardMessage,
-      observations,
     } = readCheckoutFields();
     const hasValidSenderEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail);
     const senderComplete = Boolean(senderName && senderEmail && senderPhone && hasValidSenderEmail);
+    // El mensaje de la tarjeta y las observaciones son opcionales: exigirlos
+    // bloqueaba el pago de productos que ni siquiera llevan tarjeta (perfumes,
+    // desayunos, regalos) o de quien simplemente no tiene nada que anotar.
     const deliveryComplete = Boolean(
       receiverName &&
         receiverPhone &&
         (hasConfiguredShippingSectors ? sector : true) &&
         deliveryDateTime &&
-        address &&
-        cardMessage &&
-        observations
+        address
     );
 
     return {
@@ -692,8 +691,6 @@ export default function Checkout() {
       address,
       sector,
       deliveryDateTime,
-      cardMessage,
-      observations,
     } = readCheckoutFields();
     return [
       [receiverName, "nombre de quien recibe"],
@@ -701,8 +698,6 @@ export default function Checkout() {
       ...(hasConfiguredShippingSectors ? [[sector, "sector"] as const] : []),
       [deliveryDateTime, "hora de entrega"],
       [address, "dirección exacta"],
-      [cardMessage, "mensaje para la tarjeta"],
-      [observations, "observaciones"],
     ]
       .filter(([value]) => !value)
       .map(([, label]) => label);
@@ -741,8 +736,6 @@ export default function Checkout() {
       address,
       sector,
       deliveryDateTime,
-      cardMessage,
-      observations,
     } = readCheckoutFields();
     const missingFields = getMissingReceiverFields();
 
@@ -758,10 +751,6 @@ export default function Checkout() {
         focusCheckoutField("receiver", dateTimeRef);
       } else if (!address) {
         focusCheckoutField("receiver", addressRef);
-      } else if (!cardMessage) {
-        focusCheckoutField("receiver", cardMessageRef);
-      } else if (!observations) {
-        focusCheckoutField("receiver", observationsRef);
       }
       return false;
     }
@@ -1667,22 +1656,20 @@ export default function Checkout() {
                   </label>
                   <label className="checkout-field">
                     <span>
-                      <MessageSquare className="h-5 w-5" /> Mensaje para la tarjeta *
+                      <MessageSquare className="h-5 w-5" /> Mensaje para la tarjeta (opcional)
                     </span>
                     <textarea
                       ref={cardMessageRef}
-                      required
                       className="checkout-input h-28 resize-none"
                       placeholder="Mensaje que irá en la tarjeta"
                     />
                   </label>
                   <label className="checkout-field">
                     <span>
-                      <FileText className="h-5 w-5" /> Observaciones *
+                      <FileText className="h-5 w-5" /> Observaciones (opcional)
                     </span>
                     <textarea
                       ref={observationsRef}
-                      required
                       className="checkout-input h-24 resize-none"
                       placeholder="Referencias, indicaciones o detalles especiales"
                     />
