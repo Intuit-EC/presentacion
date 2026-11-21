@@ -107,7 +107,7 @@ export function ProductCard({ product, priority = false, showBestSellerBadge = t
     >
       <Link
         href={productPath}
-        className="relative block aspect-square overflow-hidden border-b border-primary/20 bg-white"
+        className="relative block aspect-square overflow-hidden border-b border-primary/20 bg-[radial-gradient(130%_130%_at_50%_50%,#ffffff_55%,#F3EAFD_100%)]"
       >
         <img
           itemProp="image"

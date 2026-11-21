@@ -336,7 +336,7 @@ export default function ProductDetails() {
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="surface-card relative aspect-[4/5] w-full max-w-xl overflow-hidden group bg-white"
+              className="surface-card relative aspect-[4/5] w-full max-w-xl overflow-hidden group bg-[radial-gradient(130%_130%_at_50%_50%,#ffffff_55%,#F3EAFD_100%)]"
             >
               <img
                 src={selectedImage}

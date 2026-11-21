@@ -184,29 +184,30 @@ const landingPages = {
 
   // Un cliente real escribió en su reseña "soy fiel cliente del extranjero":
   // hay demanda de ecuatorianos en el exterior que envían regalos a la
-  // familia en Guayaquil, y PayPal (ya activo) es el método de pago ideal
-  // para ese público. No existía ninguna página ni mención dirigida a ellos.
+  // familia en Guayaquil. PayPal (ya activo) cubre cualquier país, pero para
+  // el público de Estados Unidos Zelle (tambien ya activo en el checkout) es
+  // mas conocido y sin comision, asi que se destaca primero para ese mercado.
   "/flores-a-guayaquil-desde-el-exterior": {
     path: "/flores-a-guayaquil-desde-el-exterior",
     title: "Envía Flores a Guayaquil desde el Exterior | DIFIORI",
     description:
-      "Envía flores y regalos a tu familia en Guayaquil desde Estados Unidos, España, Italia o cualquier país. Paga en línea con PayPal y coordinamos la entrega en Ecuador.",
+      "Envía flores a tu familia en Guayaquil desde EE.UU., España, Italia o cualquier país. Paga con Zelle o PayPal y coordinamos la entrega en Ecuador.",
     keywords:
-      "enviar flores a guayaquil desde estados unidos, enviar flores a ecuador desde el exterior, regalos para guayaquil desde afuera, flores guayaquil paypal, enviar regalo a ecuador desde españa, enviar flores a ecuador desde italia, enviar regalo a guayaquil desde nueva york",
+      "enviar flores a guayaquil desde estados unidos, enviar flores a ecuador desde el exterior, regalos para guayaquil desde afuera, flores guayaquil paypal, flores guayaquil zelle, pagar con zelle ecuador, enviar flores a guayaquil con zelle desde usa, enviar regalo a ecuador desde españa, enviar flores a ecuador desde italia, enviar regalo a guayaquil desde nueva york",
     h1: "Envía flores a Guayaquil desde donde estés",
     intro:
-      "Vives afuera y quieres sorprender a alguien en Guayaquil: mamá, pareja, un amigo. Ya sea desde Estados Unidos, España, Italia o cualquier otro país, pagas en línea con PayPal en tu moneda y nosotros coordinamos la entrega en Ecuador, con confirmación por WhatsApp para que sepas que llegó.",
-    focus: ["Pago con PayPal desde cualquier país", "Coordinación de entrega en Guayaquil", "Confirmamos por WhatsApp cuando se entrega"],
+      "Vives afuera y quieres sorprender a alguien en Guayaquil: mamá, pareja, un amigo. Si estás en Estados Unidos puedes pagar fácil con Zelle; desde España, Italia o cualquier otro país, con PayPal. Nosotros coordinamos la entrega en Ecuador, con confirmación por WhatsApp para que sepas que llegó.",
+    focus: ["Paga con Zelle desde EE.UU. o PayPal desde cualquier país", "Coordinación de entrega en Guayaquil", "Confirmamos por WhatsApp cuando se entrega"],
     preferredCategories: ["Ramo de Flores", "Flores para Aniversario", "Desayuno Sorpresa"],
     productTerms: ["rosas", "ramo", "flor", "desayuno"],
     serviceCards: [
-      ["Pagas en tu país", "PayPal acepta tu tarjeta o cuenta local; nosotros recibimos y despachamos en Guayaquil."],
+      ["Pagas en tu país", "Si vives en Estados Unidos, paga directo con Zelle; desde otro país, PayPal acepta tu tarjeta o cuenta local. Nosotros recibimos y despachamos en Guayaquil."],
       ["Coordinación a distancia", "Nos escribes por WhatsApp con la fecha y el mensaje; nosotros nos encargamos de todo aquí."],
       ["Confirmación de entrega", "Te avisamos cuando el regalo ya está en manos de la persona que quieres sorprender."],
     ],
     bodyTitle: "Sorprende a tu familia en Guayaquil aunque estés lejos",
     bodyCopy: [
-      "No necesitas una cuenta bancaria en Ecuador ni pedirle el favor a alguien: pagas con PayPal desde donde estés y nosotros preparamos y entregamos el regalo en Guayaquil.",
+      "No necesitas una cuenta bancaria en Ecuador ni pedirle el favor a alguien: si estás en Estados Unidos, pagas con Zelle; desde cualquier otro país, con PayPal. Nosotros preparamos y entregamos el regalo en Guayaquil.",
       "Cuéntanos la ocasión, la fecha y el mensaje para la tarjeta por WhatsApp. Confirmamos disponibilidad, coordinamos con la persona que recibe y te avisamos en cuanto el pedido esté entregado.",
     ],
     related: ["/flores-guayaquil", "/floreria-guayaquil", "/ramos-de-flores"],

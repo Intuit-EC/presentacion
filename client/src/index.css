@@ -86,7 +86,7 @@
 
 @layer components {
   .page-shell {
-    @apply min-h-screen bg-background px-6 pb-24 pt-36 md:px-10 lg:px-20;
+    @apply min-h-screen px-6 pb-24 pt-36 md:px-10 lg:px-20;
   }
 
   .page-container {

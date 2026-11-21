@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type ComponentType, type ReactNode } from "react";
 import { useLocation } from "wouter";
+import { AmbientBackground } from "@/components/AmbientBackground";
 import { Navbar } from "@/components/Navbar";
 import { useCompany } from "@/hooks/useCompany";
 import { useCart } from "@/context/CartContext";
@@ -269,6 +270,7 @@ export function AppFrame({ Routes, fallback = <RouteFallback /> }: AppFrameProps
       className="relative min-h-screen text-foreground selection:bg-[#5A3F73] selection:text-white"
       style={appFrameStyle}
     >
+      <AmbientBackground />
       <div className="relative z-10">
         {showClosedStoreBanner ? (
           <div className="fixed left-0 top-0 z-[70] flex h-[38px] w-full items-center justify-center bg-red-700 px-4 text-center text-sm font-black uppercase tracking-[0.18em] text-white shadow-md ring-1 ring-red-900/20">

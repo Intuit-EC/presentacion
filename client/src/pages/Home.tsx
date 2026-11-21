@@ -224,7 +224,7 @@ export default function Home() {
   };
 
   return (
-    <main className="min-h-screen overflow-clip bg-background scroll-smooth selection:bg-accent selection:text-white">
+    <main className="min-h-screen overflow-clip scroll-smooth selection:bg-accent selection:text-white">
       <Seo
         title="Flores para Regalar en Guayaquil | Ramos y Arreglos a Domicilio | DIFIORI"
         description="Compra flores frescas, ramos románticos y arreglos florales en Guayaquil. Encuentra opciones para distintos presupuestos con entrega a domicilio y pagos seguros."
