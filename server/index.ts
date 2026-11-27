@@ -895,6 +895,12 @@ app.post("/api/payphone-web/box-prepare", async (req: Request, res: Response) =>
       optionalParameter: sessionData.orderId,
       ...(phoneNumber ? { phoneNumber } : {}),
       clientTransactionId: sessionData.clientTransactionId,
+      // Sin esto, PayPhone cobra la tarjeta pero el navegador nunca vuelve a
+      // /payment-result: el pedido se queda PENDING para siempre aunque el
+      // cliente ya pago. /payment-result ya sabe leer id/clientTransactionId/
+      // transactionStatus que PayPhone agrega solo al redirigir.
+      responseUrl: buildSiteUrl("/payment-result"),
+      cancellationUrl: buildSiteUrl("/payment-result"),
     };
 
     console.log("[PAYPHONE_WEB][BOX_PREPARE]", JSON.stringify({
