@@ -296,6 +296,9 @@ async function createPendingPaypalOrder(prisma, payload) {
   });
 
   const finalTotal = Number(total) - couponDiscountAmount;
+  if (!Number.isFinite(finalTotal) || finalTotal <= 0) {
+    throw Object.assign(new Error("El total del pedido debe ser mayor que cero."), { statusCode: 400 });
+  }
   const orderNumber = `DIFIORI-${Date.now()}`;
   const clientTransactionId = nanoid(16);
   const senderParts = splitFullName(senderName);
@@ -377,41 +380,44 @@ async function createPendingPaypalOrder(prisma, payload) {
     return newOrder;
   });
 
-  try {
-    const alertResult = await emailService.sendNewOrderAlert({
-      orderNumber: order.orderNumber,
-      customerName: senderName,
-      customerEmail: storefrontDetails.senderEmail,
-      customerPhone: storefrontDetails.senderPhone || phone,
-      billingContactName: storefrontDetails.receiverName,
-      receiverPhone,
-      billingPrincipalAddress: storefrontDetails.exactAddress || "No especificado",
-      billingCity: sector || "",
-      subtotal: Number(total) - Number(shippingCost || 0) - couponDiscountAmount,
-      tax: 0,
-      shipping: Number(shippingCost || 0),
-      total: finalTotal,
-      paymentStatus: "PENDING",
-      paymentMethod: paymentLabel,
-      deliveryDateTime,
-      cardMessage,
-      observations,
-      couponCode: appliedCouponCode,
-      storeUrl,
-      items: hydratedItems.map((item) => ({
-        productName: item.productName || "Producto DIFIORI",
-        quantity: Number(item.quantity || 1),
-        price: parseStorefrontMoney(item.price),
-        productImage: item.productImage || null,
-        variantName: item.variantName || null,
-      })),
-    });
-    if (alertResult?.success !== true) {
-      throw new Error(alertResult?.error || "SMTP no confirmó la alerta del pedido PayPal");
+  // SMTP must never delay the payment session or make the browser time out.
+  void (async () => {
+    try {
+      const alertResult = await emailService.sendNewOrderAlert({
+        orderNumber: order.orderNumber,
+        customerName: senderName,
+        customerEmail: storefrontDetails.senderEmail,
+        customerPhone: storefrontDetails.senderPhone || phone,
+        billingContactName: storefrontDetails.receiverName,
+        receiverPhone,
+        billingPrincipalAddress: storefrontDetails.exactAddress || "No especificado",
+        billingCity: sector || "",
+        subtotal: Number(total) - Number(shippingCost || 0) - couponDiscountAmount,
+        tax: 0,
+        shipping: Number(shippingCost || 0),
+        total: finalTotal,
+        paymentStatus: "PENDING",
+        paymentMethod: paymentLabel,
+        deliveryDateTime,
+        cardMessage,
+        observations,
+        couponCode: appliedCouponCode,
+        storeUrl,
+        items: hydratedItems.map((item) => ({
+          productName: item.productName || "Producto DIFIORI",
+          quantity: Number(item.quantity || 1),
+          price: parseStorefrontMoney(item.price),
+          productImage: item.productImage || null,
+          variantName: item.variantName || null,
+        })),
+      });
+      if (alertResult?.success !== true) {
+        throw new Error(alertResult?.error || "SMTP no confirmó la alerta del pedido PayPal");
+      }
+    } catch (emailError) {
+      console.error("PayPal new order alert email error:", emailError);
     }
-  } catch (emailError) {
-    console.error("PayPal new order alert email error:", emailError);
-  }
+  })();
 
   return {
     order,
@@ -505,6 +511,7 @@ async function createPaypalCheckoutOrder(prisma, payload) {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
+      "PayPal-Request-Id": `create-${pendingOrder.clientTransactionId}`,
     },
     body: JSON.stringify({
       intent: "CAPTURE",
@@ -629,7 +636,7 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
     throw error;
   }
 
-  if (["PAID", "FAILED", "CANCELLED"].includes(order.paymentStatus)) {
+  if (order.paymentStatus === "PAID") {
     return {
       order,
       paymentStatus: order.paymentStatus,
@@ -638,9 +645,18 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
     };
   }
 
-  if (cancelled || !resolvedPaypalOrderId) {
-    const updatedOrder = await prisma.order.update({
-      where: { id: order.id },
+  const storedPaypalOrderId = String(order.orderNotes || "").match(/PayPal Order ID: ([A-Za-z0-9]+)/)?.[1];
+  if (resolvedPaypalOrderId && storedPaypalOrderId !== resolvedPaypalOrderId) {
+    throw Object.assign(new Error("La transacción de PayPal no corresponde a este pedido."), { statusCode: 409 });
+  }
+
+  if (!resolvedPaypalOrderId && !cancelled) {
+    throw Object.assign(new Error("Falta la referencia de PayPal. El pedido sigue pendiente de confirmación."), { statusCode: 400 });
+  }
+
+  if (cancelled) {
+    await prisma.order.updateMany({
+      where: { id: order.id, paymentStatus: { not: "PAID" } },
       data: {
         paymentStatus: "CANCELLED",
         orderNotes: appendNote(
@@ -652,10 +668,11 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
       },
     });
 
+    const updatedOrder = await prisma.order.findUnique({ where: { id: order.id } });
     return {
       order: updatedOrder,
-      paymentStatus: "CANCELLED",
-      approved: false,
+      paymentStatus: updatedOrder.paymentStatus,
+      approved: updatedOrder.paymentStatus === "PAID",
       alreadyProcessed: false,
     };
   }
@@ -686,12 +703,13 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
         Prefer: "return=representation",
+        "PayPal-Request-Id": `capture-${resolvedClientTransactionId}`,
       },
       body: JSON.stringify({}),
     }
   );
 
-  const data = await readPaypalJson(response);
+  let data = await readPaypalJson(response);
   serviceLog("capture:done", {
     ok: response.ok,
     status: response.status,
@@ -705,26 +723,23 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
     const interpretado = interpretarErrorPaypal(data, response.status);
 
     if (interpretado.yaPagado) {
-      // El cobro existe: tratarlo como error llevaría al cliente a pagar dos veces.
-      serviceLog("capture:ya-capturado", { issue: interpretado.issue });
-      return {
-        order,
-        paymentStatus: "PAID",
-        approved: true,
-        alreadyProcessed: true,
-        paypalOrderId: resolvedPaypalOrderId,
-        captureId: null,
-        payerId: null,
-        payerEmail: null,
-        emailMismatch: false,
-      };
+      // A previous capture may have succeeded before a network/DB failure.
+      // Retrieve and validate it, then persist it through the normal path.
+      const details = await fetchWithTimeout(
+        `${getPaypalBaseUrl(credentials.environment)}/v2/checkout/orders/${encodeURIComponent(resolvedPaypalOrderId)}`,
+        { headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+      data = await readPaypalJson(details);
+      if (!details.ok) {
+        throw Object.assign(new Error("No pudimos recuperar el pago de PayPal. Verifica nuevamente."), { statusCode: 502 });
+      }
+    } else {
+      const error = new Error(interpretado.mensaje);
+      error.statusCode = response.status || 502;
+      error.issue = interpretado.issue;
+      error.reintentable = interpretado.reintentable;
+      throw error;
     }
-
-    const error = new Error(interpretado.mensaje);
-    error.statusCode = response.status || 502;
-    error.issue = interpretado.issue;
-    error.reintentable = interpretado.reintentable;
-    throw error;
   }
 
   const purchaseUnit = Array.isArray(data.purchase_units) ? data.purchase_units[0] || {} : {};
@@ -732,7 +747,7 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
     ? purchaseUnit.payments.captures[0] || {}
     : {};
   const paypalStatus = String(capture.status || data.status || "").toUpperCase();
-  const approved = paypalStatus === "COMPLETED";
+  const approved = capture.status === "COMPLETED" && Boolean(capture.id);
   const expectedPayerEmail = extractPaypalPayerEmail(order.orderNotes);
   const actualPayerEmail = normalizeEmail(
     data?.payment_source?.paypal?.email_address || data?.payer?.email_address
@@ -742,13 +757,16 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
   );
 
   if (approved) {
+    if (data.id !== resolvedPaypalOrderId || purchaseUnit.custom_id !== resolvedClientTransactionId || capture.amount?.currency_code !== "USD") {
+      throw Object.assign(new Error("La confirmación de PayPal no coincide con el pedido."), { statusCode: 409 });
+    }
     const expectedAmount = Number(order.total || 0);
-    const amountMismatch = Math.abs(capturedAmount - expectedAmount) > 0.02;
+    const amountMismatch = !Number.isFinite(capturedAmount) || Math.abs(capturedAmount - expectedAmount) > 0.02;
     if (amountMismatch) {
-      await prisma.order.update({
-        where: { id: order.id },
+      await prisma.order.updateMany({
+        where: { id: order.id, paymentStatus: { not: "PAID" } },
         data: {
-          paymentStatus: "FAILED",
+          paymentVerificationNotes: "PayPal: monto inconsistente; revisar el cobro antes de reintentar.",
           orderNotes: appendNote(
             appendNote(order.orderNotes, `PayPal Order ID: ${resolvedPaypalOrderId}`),
             `PayPal: monto inconsistente (${capturedAmount} vs ${expectedAmount}).`
@@ -761,73 +779,50 @@ async function capturePaypalCheckoutOrder(prisma, payload) {
       throw error;
     }
 
-    if (expectedPayerEmail && expectedPayerEmail !== actualPayerEmail) {
-      const updatedOrder = await prisma.order.update({
-        where: { id: order.id },
-        data: {
-          paymentStatus: "PAID",
-          paidAt: new Date(),
-          paymentVerificationNotes: `PayPal: correo no coincide. Esperado: ${expectedPayerEmail}. Pagador real: ${actualPayerEmail || "no disponible"}.`,
-          orderNotes: appendNote(
-            appendNote(order.orderNotes, `PayPal Order ID: ${resolvedPaypalOrderId}`),
-            `PayPal: correo no coincide (${expectedPayerEmail} vs ${actualPayerEmail || "no disponible"}).`
-          ),
-        },
-      });
-
-      return {
-        order: updatedOrder,
-        paymentStatus: "PAID",
-        approved: true,
-        alreadyProcessed: false,
-        paypalOrderId: resolvedPaypalOrderId,
-        captureId: capture?.id || null,
-        payerId: data?.payer?.payer_id || data?.payment_source?.paypal?.account_id || null,
-        payerEmail: actualPayerEmail,
-        expectedPayerEmail,
-        emailMismatch: true,
-      };
-    }
   }
 
-  const newPaymentStatus = approved ? "PAID" : "FAILED";
+  const emailMismatch = Boolean(expectedPayerEmail && actualPayerEmail && expectedPayerEmail !== actualPayerEmail);
+  const newPaymentStatus = approved ? "PAID" : ["DECLINED", "DENIED", "FAILED", "VOIDED"].includes(paypalStatus) ? "FAILED" : "PENDING";
   const payerId = data?.payer?.payer_id || data?.payment_source?.paypal?.account_id || null;
   const captureId = capture?.id || null;
-  const updatedOrder = await prisma.order.update({
-    where: { id: order.id },
-    data: {
-      paymentStatus: newPaymentStatus,
-      paidAt: approved ? new Date() : null,
-      orderNotes: [
-        appendNote(order.orderNotes, `PayPal Order ID: ${resolvedPaypalOrderId}`),
-        captureId ? `PayPal Capture ID: ${captureId}` : "",
-        payerId ? `PayPal Payer ID: ${payerId}` : "",
-        actualPayerEmail ? `PayPal Payer Email: ${actualPayerEmail}` : "",
-        paypalStatus ? `PayPal Status: ${paypalStatus}` : "",
-      ]
-        .filter(Boolean)
-        .reduce((acc, note) => appendNote(acc, note), ""),
-    },
-  });
-
-  if (approved && order.discount_coupon_id) {
-    await prisma.coupons.update({
-      where: { id: order.discount_coupon_id },
-      data: { usesTotal: { increment: 1 } },
+  const updatedOrder = await prisma.$transaction(async (tx) => {
+    const update = await tx.order.updateMany({
+      where: { id: order.id, paymentStatus: { not: "PAID" } },
+      data: {
+        paymentStatus: newPaymentStatus,
+        paidAt: approved ? new Date() : null,
+        ...(emailMismatch ? { paymentVerificationNotes: `PayPal: correo no coincide. Esperado: ${expectedPayerEmail}. Pagador real: ${actualPayerEmail}.` } : {}),
+        orderNotes: [
+          appendNote(order.orderNotes, `PayPal Order ID: ${resolvedPaypalOrderId}`),
+          captureId ? `PayPal Capture ID: ${captureId}` : "",
+          payerId ? `PayPal Payer ID: ${payerId}` : "",
+          actualPayerEmail ? `PayPal Payer Email: ${actualPayerEmail}` : "",
+          paypalStatus ? `PayPal Status: ${paypalStatus}` : "",
+        ]
+          .filter(Boolean)
+          .reduce((acc, note) => appendNote(acc, note), ""),
+      },
     });
-  }
+    if (update.count && approved && order.discount_coupon_id) {
+      await tx.coupons.update({
+        where: { id: order.discount_coupon_id },
+        data: { usesTotal: { increment: 1 } },
+      });
+    }
+    return tx.order.findUnique({ where: { id: order.id } });
+  });
 
   return {
     order: updatedOrder,
-    paymentStatus: newPaymentStatus,
-    approved,
+    paymentStatus: updatedOrder.paymentStatus,
+    approved: updatedOrder.paymentStatus === "PAID",
     alreadyProcessed: false,
     paypalOrderId: resolvedPaypalOrderId,
     captureId,
     payerId,
     payerEmail: actualPayerEmail,
     expectedPayerEmail,
-    emailMismatch: false,
+    emailMismatch,
   };
 }
 

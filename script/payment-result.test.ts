@@ -53,6 +53,12 @@ probar("Sin mensaje no inventa que el cliente abandonó", () => {
   assert.strictEqual(describirResultadoDePago("failed", "").titulo, "Pago rechazado");
 });
 
+probar("Un pago pendiente conserva una pantalla para verificar, sin anunciar rechazo", () => {
+  const resultado = describirResultadoDePago("pending", "La pasarela aún está procesando el pago.");
+  assert.strictEqual(resultado.titulo, "Pago pendiente de confirmación");
+  assert.strictEqual(resultado.pagoSinCompletar, true);
+});
+
 if (fallos > 0) {
   console.error(`\n${fallos} prueba(s) fallaron.`);
   process.exitCode = 1;

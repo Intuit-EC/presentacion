@@ -10,9 +10,9 @@ import { trackGaEvent } from "@/lib/analytics";
 import { trackFacebookEvent } from "@/lib/facebook-pixel";
 import { DEFAULT_COMPANY } from "@/lib/site";
 
-type ResultStatus = "loading" | "success" | "failed" | "cancelled" | "error";
+type ResultStatus = "loading" | "success" | "pending" | "failed" | "cancelled" | "error";
 
-const PAYMENT_CONFIRM_TIMEOUT_MS = 25000;
+const PAYMENT_CONFIRM_TIMEOUT_MS = 45000;
 
 async function fetchJsonWithTimeout(
   input: RequestInfo | URL,
@@ -60,8 +60,8 @@ export function describirResultadoDePago(estado: ResultStatus, mensaje: string) 
   const pagoSinCompletar = /no llegaste a aprobar|caduc|confirmes el pago/i.test(mensaje || "");
 
   return {
-    pagoSinCompletar,
-    titulo: pagoSinCompletar
+    pagoSinCompletar: pagoSinCompletar || estado === "pending",
+    titulo: estado === "pending" ? "Pago pendiente de confirmación" : pagoSinCompletar
       ? "No se completó el pago"
       : estado === "failed"
         ? "Pago rechazado"
@@ -82,7 +82,7 @@ export default function PaymentResult() {
 
     const params = new URLSearchParams(window.location.search);
     const provider = params.get("provider");
-    const payphoneId = params.get("id");
+    const payphoneId = params.get("id") || params.get("transactionId");
     const paypalOrderId = params.get("token");
     const paypalStatus = params.get("paypalStatus");
     const clientTransactionId = params.get("clientTransactionId");
@@ -177,6 +177,9 @@ export default function PaymentResult() {
           clearCart();
           if (isPaypalFlow) clearPaypalDraft();
           else clearPayphoneDraft();
+        } else if (ps === "PENDING") {
+          setResultMessage("La pasarela aún está procesando el pago. Verifica nuevamente antes de intentar otro cobro.");
+          setStatus("pending");
         } else if (ps === "CANCELLED") {
           trackGaEvent("payment_error", {
             payment_method: isPaypalFlow ? "PayPal" : "Payphone",
@@ -338,7 +341,7 @@ export default function PaymentResult() {
           Tu pedido no se pierde; podemos ayudarte a terminarlo.
         </p>
         <div className="flex flex-col gap-3">
-          {status === "error" && window.location.search && (
+          {(status === "error" || status === "pending") && typeof window !== "undefined" && window.location.search && (
             <button
               type="button"
               onClick={() => window.location.reload()}
@@ -347,11 +350,11 @@ export default function PaymentResult() {
               Verificar mi pago nuevamente
             </button>
           )}
-          <Link href="/checkout">
+          {status !== "pending" && <Link href="/checkout">
             <button className="w-full bg-[#5A3F73] hover:bg-[#4A3362] text-white py-5 rounded-3xl font-black text-base transition-all shadow-xl">
               {status === "failed" ? "Intentar con otro método" : "Volver al checkout"}
             </button>
-          </Link>
+          </Link>}
           <a
             href={`https://wa.me/${DEFAULT_COMPANY.phoneDigits}?text=${encodeURIComponent("Hola, necesito ayuda para finalizar mi pago DIFIORI.")}`}
             target="_blank"

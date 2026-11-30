@@ -6,6 +6,7 @@ const {
 } = require('../../services/payphoneOrderService');
 const { businessLog, businessError } = require('../../utils/logger');
 const router = express.Router();
+router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 const PAYPHONE_CONFIRM_URL = 'https://paymentbox.payphonetodoesposible.com/api/confirm';
 
 function getActivePayphoneCredentials(paymentSettings = {}) {
@@ -162,7 +163,7 @@ router.post('/box-session', async (req, res) => {
   }
 });
 
-router.post('/confirm', async (req, res) => {
+async function confirmPayment(req, res) {
   const startedAt = Date.now();
   const transactionId = Number(req.body?.id);
   const clientTransactionId = String(req.body?.clientTransactionId || req.body?.clientTxId || '').trim();
@@ -177,7 +178,7 @@ router.post('/confirm', async (req, res) => {
       return res.status(404).json({ status: 'error', message: 'No encontramos la orden asociada al pago.' });
     }
 
-    if (['PAID', 'FAILED', 'CANCELLED'].includes(existingOrder.paymentStatus)) {
+    if (existingOrder.paymentStatus === 'PAID') {
       return res.status(200).json({
         status: 'success',
         data: {
@@ -226,7 +227,7 @@ router.post('/confirm', async (req, res) => {
     const finalization = await finalizePayphoneOrder(prisma, {
       clientTransactionId,
       payphoneTransactionId: confirmation.data.transactionId || transactionId,
-      transactionStatus: confirmation.data.transactionStatus,
+      transactionStatus: confirmation.data.transactionStatus || (confirmation.data.statusCode === 3 ? 'Approved' : confirmation.data.statusCode === 2 ? 'Canceled' : 'Pending'),
       amount: confirmation.data.amount,
       authorizationCode: confirmation.data.authorizationCode,
     });
@@ -260,68 +261,11 @@ router.post('/confirm', async (req, res) => {
       message: error.message || 'No se pudo confirmar el pago; la orden continúa pendiente.',
     });
   }
-});
+}
 
-router.post('/finalize', async (req, res) => {
-  const startedAt = Date.now();
-  const {
-    id: payphoneTransactionId,
-    clientTransactionId,
-    clientTxId,
-    transactionStatus,
-    amount,
-    authorizationCode,
-  } = req.body;
-  const resolvedClientTxId = clientTxId || clientTransactionId;
-
-  businessLog("PAYMENT", "PAYPHONE_FINALIZE_STARTED", {
-    payphoneTransactionId,
-    clientTransactionId: resolvedClientTxId,
-    transactionStatus,
-    amount,
-  });
-
-  try {
-    const finalization = await finalizePayphoneOrder(prisma, {
-      clientTransactionId: resolvedClientTxId,
-      payphoneTransactionId,
-      transactionStatus,
-      amount,
-      authorizationCode,
-    });
-
-    businessLog("PAYMENT", "PAYPHONE_FINALIZED", {
-      orderNumber: finalization.order.orderNumber,
-      paymentStatus: finalization.paymentStatus,
-      approved: finalization.approved,
-      alreadyProcessed: finalization.alreadyProcessed,
-      payphoneTransactionId,
-      clientTransactionId: resolvedClientTxId,
-      durationMs: Date.now() - startedAt,
-    });
-
-    return res.status(200).json({
-      status: 'success',
-      data: {
-        orderNumber: finalization.order.orderNumber,
-        paymentStatus: finalization.paymentStatus,
-        approved: finalization.approved,
-        alreadyProcessed: finalization.alreadyProcessed,
-      },
-    });
-  } catch (error) {
-    businessError("PAYMENT", "PAYPHONE_FINALIZE_FAILED", error, {
-      payphoneTransactionId,
-      clientTransactionId: resolvedClientTxId,
-      transactionStatus,
-      durationMs: Date.now() - startedAt,
-    });
-    return res.status(error.statusCode || 500).json({
-      status: 'error',
-      message: error.message || 'No se pudo finalizar el pago.',
-      detail: process.env.NODE_ENV === 'development' && !error.statusCode ? error.message : undefined,
-    });
-  }
-});
+// Legacy callers must also verify the payment with PayPhone. Never trust a
+// browser-supplied status or amount to mark an order paid.
+router.post('/confirm', confirmPayment);
+router.post('/finalize', confirmPayment);
 
 module.exports = router;

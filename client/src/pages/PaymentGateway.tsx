@@ -9,6 +9,7 @@ declare global {
   interface Window {
     PPaymentButtonBox?: new (options: Record<string, unknown>) => {
       render: (elementId: string) => void;
+      destroy?: () => void;
     };
   }
 }
@@ -18,7 +19,7 @@ const PAYPHONE_SESSION_STORAGE_KEY = "pp_box_session";
 const PAYPHONE_SESSION_MAX_AGE_MS = 8 * 60 * 1000;
 const PAYPHONE_SDK_URL = "https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.js";
 const PAYPHONE_CSS_URL = "https://cdn.payphonetodoesposible.com/box/v2.0/payphone-payment-box.css";
-const PAYMENT_PREPARE_TIMEOUT_MS = 20000;
+const PAYMENT_PREPARE_TIMEOUT_MS = 45000;
 const SDK_LOAD_TIMEOUT_MS = 15000;
 const WIDGET_RENDER_TIMEOUT_MS = 15000;
 
@@ -37,6 +38,7 @@ function ensureStylesheet(href: string) {
 function ensureScript(src: string, timeoutMs = SDK_LOAD_TIMEOUT_MS) {
   return new Promise<void>((resolve, reject) => {
     let timeoutId = window.setTimeout(() => {
+      document.querySelector(`script[src="${src}"]`)?.remove();
       reject(new Error("La pasarela está tardando demasiado en cargar. Intenta nuevamente."));
     }, timeoutMs);
     const finish = (callback: () => void) => {
@@ -65,7 +67,10 @@ function ensureScript(src: string, timeoutMs = SDK_LOAD_TIMEOUT_MS) {
       script.dataset.loaded = "true";
       finish(resolve);
     };
-    script.onerror = () => finish(() => reject(new Error("No se pudo cargar el SDK de PayPhone.")));
+    script.onerror = () => finish(() => {
+      script.remove();
+      reject(new Error("No se pudo cargar el SDK de PayPhone."));
+    });
     document.head.appendChild(script);
   });
 }
@@ -140,7 +145,9 @@ export default function PaymentGateway() {
           checkoutPayload: rawPayload,
           data: result.data,
         }));
-        applyPreparedSession(result.data);
+        if (!applyPreparedSession(result.data)) {
+          throw new Error("La sesión de PayPhone está incompleta. Intenta nuevamente.");
+        }
       } catch (error) {
         setGatewayState("error");
         setErrorMessage(
@@ -162,6 +169,7 @@ export default function PaymentGateway() {
     let cancelled = false;
     let renderTimeoutId = 0;
     let observer: MutationObserver | null = null;
+    let payphoneBox: { render: (id: string) => void; destroy?: () => void } | null = null;
 
     const initializePayPhoneBox = async () => {
       if (cancelled) return;
@@ -208,7 +216,7 @@ export default function PaymentGateway() {
       }, WIDGET_RENDER_TIMEOUT_MS);
 
       try {
-        const payphoneBox = new PayphoneButtonBox(widgetPayload);
+        payphoneBox = new PayphoneButtonBox({ ...widgetPayload });
         payphoneBox.render("pp-button");
         markWidgetReady();
       } catch (error) {
@@ -225,6 +233,7 @@ export default function PaymentGateway() {
       cancelled = true;
       window.clearTimeout(renderTimeoutId);
       observer?.disconnect();
+      payphoneBox?.destroy?.();
       const container = document.getElementById("pp-button");
       if (container) {
         container.innerHTML = "";

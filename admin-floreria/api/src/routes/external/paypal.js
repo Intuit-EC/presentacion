@@ -7,6 +7,7 @@ const {
 const { businessLog, businessError } = require("../../utils/logger");
 
 const router = express.Router();
+router.use((_req, res, next) => { res.set("Cache-Control", "no-store"); next(); });
 
 function getActivePaypalCredentials(paymentSettings = {}) {
   const environment = paymentSettings.paypalEnvironment === "live" ? "live" : "sandbox";
@@ -155,8 +156,9 @@ router.post("/capture", async (req, res) => {
         payerEmail: result.payerEmail || null,
         expectedPayerEmail: result.expectedPayerEmail || null,
         emailMismatch: Boolean(result.emailMismatch),
+        total: result.order.total,
         message: result.emailMismatch
-          ? "El correo de PayPal que pago no coincide con el correo ingresado en el checkout."
+          ? "Pago confirmado. El correo del pagador es distinto al indicado."
           : undefined,
         durationMs: Date.now() - startedAt,
       },

@@ -137,7 +137,7 @@ const PAYPHONE_WEB_STORE_ID = process.env.PAYPHONE_WEB_STORE_ID || process.env.P
 // mutaciones (crear orden, subir comprobante, pagos) no lo tienen: si se cortan
 // el cliente ve un error aunque la orden ya se haya guardado en el backend.
 const PUBLIC_PROXY_TIMEOUT_MS = 3500;
-const MUTATION_PROXY_TIMEOUT_MS = 30000;
+const MUTATION_PROXY_TIMEOUT_MS = 40000;
 const IMAGE_PROXY_TIMEOUT_MS = 6000;
 // El comprobante de pago viaja como data URL en base64, asi que el limite por
 // defecto de express (100kb) rechaza cualquier foto tomada con el celular.
@@ -799,7 +799,7 @@ app.get("/image-proxy", async (req, res) => {
 
 async function postJsonToBackend(path: string, payload: unknown) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 20000);
+  const timeoutId = setTimeout(() => controller.abort(), MUTATION_PROXY_TIMEOUT_MS);
   try {
   const response = await fetch(buildBackendUrl(path), {
     method: "POST",
@@ -900,7 +900,7 @@ app.post("/api/payphone-web/box-prepare", async (req: Request, res: Response) =>
       // cliente ya pago. /payment-result ya sabe leer id/clientTransactionId/
       // transactionStatus que PayPhone agrega solo al redirigir.
       responseUrl: buildSiteUrl("/payment-result"),
-      cancellationUrl: buildSiteUrl("/payment-result"),
+      cancellationUrl: buildSiteUrl("/checkout"),
     };
 
     console.log("[PAYPHONE_WEB][BOX_PREPARE]", JSON.stringify({
@@ -972,19 +972,9 @@ app.post("/api/payphone-web/confirm-and-finalize", async (req: Request, res: Res
   try {
     const clientTransactionId = String(req.body?.clientTransactionId || req.body?.clientTxId || "").trim();
     const transactionId = Number(req.body?.id);
-    const wasCancelled = req.body?.transactionStatus === "CANCELLED";
 
     if (!clientTransactionId) {
       return res.status(400).json({ status: "error", message: "Falta la referencia de la transacción." });
-    }
-
-    if (wasCancelled) {
-      const { response, data } = await postJsonToBackend("/api/external/payphone/finalize", {
-        id: Number.isFinite(transactionId) ? transactionId : undefined,
-        clientTransactionId,
-        transactionStatus: "CANCELLED",
-      });
-      return res.status(response.status).json(data);
     }
 
     if (!Number.isSafeInteger(transactionId) || transactionId <= 0) {
@@ -1009,9 +999,25 @@ app.post("/api/payphone-web/confirm-and-finalize", async (req: Request, res: Res
 // PayPhone redirects here after charging. Confirm immediately during the HTTP
 // request so the transaction does not depend on React, JavaScript, or the user
 // keeping the tab open. PaymentResult retries idempotently on the client.
-app.get("/payment-result", async (req: Request, _res: Response, next: NextFunction) => {
-  const transactionId = Number(req.query.id);
+app.get("/payment-result", async (req: Request, res: Response, next: NextFunction) => {
+  res.setHeader("Cache-Control", "no-store");
+  const transactionId = Number(req.query.id || req.query.transactionId);
   const clientTransactionId = String(req.query.clientTransactionId || "").trim();
+  const paypalOrderId = String(req.query.token || "").trim();
+  const isPaypal = req.query.provider === "paypal" || Boolean(paypalOrderId);
+
+  if (isPaypal) {
+    if (!paypalOrderId || !clientTransactionId || req.query.paypalStatus === "cancelled") return next();
+    try {
+      const { response } = await postJsonToBackend("/api/external/paypal/capture", {
+        paypalOrderId, clientTransactionId,
+      });
+      if (!response.ok) console.error("[PAYPAL_WEB][CALLBACK_CAPTURE_FAILED]", { status: response.status, clientTransactionId });
+    } catch (error) {
+      console.error("[PAYPAL_WEB][CALLBACK_CAPTURE_ERROR]", error);
+    }
+    return next();
+  }
 
   if (!Number.isSafeInteger(transactionId) || transactionId <= 0 || !clientTransactionId) {
     return next();

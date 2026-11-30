@@ -149,6 +149,9 @@ async function createPendingPayphoneOrder(prisma, payload) {
 
   const finalTotal = Number(total) - couponDiscountAmount;
   const amountInCents = Math.round(finalTotal * 100);
+  if (!Number.isSafeInteger(amountInCents) || amountInCents <= 0) {
+    throw Object.assign(new Error("El total del pedido debe ser mayor que cero."), { statusCode: 400 });
+  }
   const orderNumber = `DIFIORI-${Date.now()}`;
   const clientTransactionId = nanoid(16);
   const senderParts = splitFullName(senderName);
@@ -222,41 +225,44 @@ async function createPendingPayphoneOrder(prisma, payload) {
     return newOrder;
   });
 
-  try {
-    const alertResult = await emailService.sendNewOrderAlert({
-      orderNumber: order.orderNumber,
-      customerName: senderName,
-      customerEmail: storefrontDetails.senderEmail,
-      customerPhone: storefrontDetails.senderPhone || phone,
-      billingContactName: storefrontDetails.receiverName,
-      receiverPhone,
-      billingPrincipalAddress: storefrontDetails.exactAddress || "No especificado",
-      billingCity: sector || "",
-      subtotal: Number(total) - Number(shippingCost || 0) - couponDiscountAmount,
-      tax: 0,
-      shipping: Number(shippingCost || 0),
-      total: finalTotal,
-      paymentStatus: "PENDING",
-      paymentMethod: paymentLabel,
-      deliveryDateTime,
-      cardMessage,
-      observations,
-      couponCode: appliedCouponCode,
-      storeUrl,
-      items: hydratedItems.map((item) => ({
-        productName: item.productName || "Producto DIFIORI",
-        quantity: Number(item.quantity || 1),
-        price: parseStorefrontMoney(item.price),
-        productImage: item.productImage || null,
-        variantName: item.variantName || null,
-      })),
-    });
-    if (alertResult?.success !== true) {
-      throw new Error(alertResult?.error || "SMTP no confirmó la alerta del pedido PayPhone");
+  // SMTP is independent of creating the payment session.
+  void (async () => {
+    try {
+      const alertResult = await emailService.sendNewOrderAlert({
+        orderNumber: order.orderNumber,
+        customerName: senderName,
+        customerEmail: storefrontDetails.senderEmail,
+        customerPhone: storefrontDetails.senderPhone || phone,
+        billingContactName: storefrontDetails.receiverName,
+        receiverPhone,
+        billingPrincipalAddress: storefrontDetails.exactAddress || "No especificado",
+        billingCity: sector || "",
+        subtotal: Number(total) - Number(shippingCost || 0) - couponDiscountAmount,
+        tax: 0,
+        shipping: Number(shippingCost || 0),
+        total: finalTotal,
+        paymentStatus: "PENDING",
+        paymentMethod: paymentLabel,
+        deliveryDateTime,
+        cardMessage,
+        observations,
+        couponCode: appliedCouponCode,
+        storeUrl,
+        items: hydratedItems.map((item) => ({
+          productName: item.productName || "Producto DIFIORI",
+          quantity: Number(item.quantity || 1),
+          price: parseStorefrontMoney(item.price),
+          productImage: item.productImage || null,
+          variantName: item.variantName || null,
+        })),
+      });
+      if (alertResult?.success !== true) {
+        throw new Error(alertResult?.error || "SMTP no confirmó la alerta del pedido PayPhone");
+      }
+    } catch (emailError) {
+      console.error("PayPhone new order alert email error:", emailError);
     }
-  } catch (emailError) {
-    console.error("PayPhone new order alert email error:", emailError);
-  }
+  })();
 
   return {
     order,
@@ -289,7 +295,7 @@ async function finalizePayphoneOrder(prisma, payload) {
     throw error;
   }
 
-  if (["PAID", "FAILED", "CANCELLED"].includes(order.paymentStatus)) {
+  if (order.paymentStatus === "PAID") {
     return {
       order,
       paymentStatus: order.paymentStatus,
@@ -301,33 +307,20 @@ async function finalizePayphoneOrder(prisma, payload) {
   const normalizedTransactionStatus = String(transactionStatus || "").trim().toLowerCase();
   const isCancelled = ["cancelled", "canceled"].includes(normalizedTransactionStatus);
 
-  if (!payphoneTransactionId || isCancelled) {
-    const updatedOrder = await prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: "CANCELLED",
-        payPhoneTransactionId: payphoneTransactionId ? String(payphoneTransactionId) : null,
-      },
-    });
-
-    return {
-      order: updatedOrder,
-      paymentStatus: "CANCELLED",
-      approved: false,
-      alreadyProcessed: false,
-    };
+  if (!payphoneTransactionId) {
+    throw Object.assign(new Error("Falta la transacción de PayPhone. El pedido sigue pendiente."), { statusCode: 400 });
   }
 
   const approved = normalizedTransactionStatus === "approved";
   const normalizedAmount = Number(amount);
-  if (approved && Number.isFinite(normalizedAmount)) {
+  if (approved) {
     const expectedAmountCents = Math.round(Number(order.total) * 100);
-    const amountMismatch = Math.abs(normalizedAmount - expectedAmountCents) > 2;
+    const amountMismatch = !Number.isSafeInteger(normalizedAmount) || Math.abs(normalizedAmount - expectedAmountCents) > 2;
     if (amountMismatch) {
-      await prisma.order.update({
-        where: { id: order.id },
+      await prisma.order.updateMany({
+        where: { id: order.id, paymentStatus: { not: "PAID" } },
         data: {
-          paymentStatus: "FAILED",
+          paymentVerificationNotes: "PayPhone: monto inconsistente; revisar el cobro antes de reintentar.",
           payPhoneTransactionId: String(payphoneTransactionId),
         },
       });
@@ -338,28 +331,30 @@ async function finalizePayphoneOrder(prisma, payload) {
     }
   }
 
-  const newPaymentStatus = approved ? "PAID" : "FAILED";
-  const updatedOrder = await prisma.order.update({
-    where: { id: order.id },
-    data: {
-      paymentStatus: newPaymentStatus,
-      payPhoneTransactionId: String(payphoneTransactionId),
-      payPhoneAuthCode: authorizationCode || null,
-      paidAt: approved ? new Date() : null,
-    },
-  });
-
-  if (approved && order.discount_coupon_id) {
-    await prisma.coupons.update({
-      where: { id: order.discount_coupon_id },
-      data: { usesTotal: { increment: 1 } },
+  const newPaymentStatus = approved ? "PAID" : isCancelled ? "CANCELLED" : ["rejected", "failed", "declined"].includes(normalizedTransactionStatus) ? "FAILED" : "PENDING";
+  const updatedOrder = await prisma.$transaction(async (tx) => {
+    const update = await tx.order.updateMany({
+      where: { id: order.id, paymentStatus: { not: "PAID" } },
+      data: {
+        paymentStatus: newPaymentStatus,
+        payPhoneTransactionId: String(payphoneTransactionId),
+        payPhoneAuthCode: authorizationCode || null,
+        paidAt: approved ? new Date() : null,
+      },
     });
-  }
+    if (update.count && approved && order.discount_coupon_id) {
+      await tx.coupons.update({
+        where: { id: order.discount_coupon_id },
+        data: { usesTotal: { increment: 1 } },
+      });
+    }
+    return tx.order.findUnique({ where: { id: order.id } });
+  });
 
   return {
     order: updatedOrder,
-    paymentStatus: newPaymentStatus,
-    approved,
+    paymentStatus: updatedOrder.paymentStatus,
+    approved: updatedOrder.paymentStatus === "PAID",
     alreadyProcessed: false,
   };
 }
