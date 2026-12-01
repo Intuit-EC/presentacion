@@ -100,7 +100,8 @@ export function HomeCatalogSection() {
             <span className="home-catalog-intro-kicker">Flores y regalos en Guayaquil</span>
             <h1 className="home-catalog-intro-title">Flores y regalos en Guayaquil, listos para sorprender</h1>
             <p className="home-catalog-intro-copy">
-              Elige tu producto, indica la fecha de entrega y nosotros confirmamos cada detalle por WhatsApp.
+              Elige tu producto y paga como prefieras —Zelle, PayPal o tarjeta—, estés en Guayaquil o en el
+              extranjero. Nosotros confirmamos cada detalle por WhatsApp.
             </p>
           </div>
           <div className="home-catalog-intro-actions">
@@ -124,7 +125,7 @@ export function HomeCatalogSection() {
                 {ratingSummary.count === 1 ? "reseña" : "reseñas"}
               </span>
             ) : null}
-            <span><CheckCircle2 aria-hidden="true" /> Pago seguro</span>
+            <span><CheckCircle2 aria-hidden="true" /> Zelle, PayPal y más</span>
             <span><Clock3 aria-hidden="true" /> Entrega coordinada</span>
             <span><MessageCircleMore aria-hidden="true" /> Confirmación por WhatsApp</span>
           </div>

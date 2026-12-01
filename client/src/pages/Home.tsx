@@ -227,8 +227,8 @@ export default function Home() {
     <main className="min-h-screen overflow-clip scroll-smooth selection:bg-accent selection:text-white">
       <Seo
         title="Flores para Regalar en Guayaquil | Ramos y Arreglos a Domicilio | DIFIORI"
-        description="Compra flores frescas, ramos románticos y arreglos florales en Guayaquil. Encuentra opciones para distintos presupuestos con entrega a domicilio y pagos seguros."
-        keywords="flores para regalar guayaquil, flores en guayaquil, floreria guayaquil, ramos de flores guayaquil, arreglos florales guayaquil, regalos para sorprender guayaquil"
+        description="Compra flores y regalos en Guayaquil, o envíalos desde cualquier país con Zelle o PayPal. Entrega a domicilio, pagos seguros y confirmación por WhatsApp."
+        keywords="flores para regalar guayaquil, flores en guayaquil, floreria guayaquil, ramos de flores guayaquil, arreglos florales guayaquil, regalos para sorprender guayaquil, pagar con zelle guayaquil, flores guayaquil paypal"
         path="/"
         schema={homeSchema}
       />

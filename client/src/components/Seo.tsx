@@ -39,8 +39,8 @@ export interface SeoManager {
 export const DEFAULT_SEO_STATE: SeoState = {
   title: "Flores y Ramos a Domicilio en Guayaquil | DIFIORI",
   description:
-    "Compra flores frescas, ramos y arreglos florales en Guayaquil con entrega a domicilio, pagos seguros y atención rápida por WhatsApp.",
-  keywords: "flores en guayaquil, floreria guayaquil, ramos de flores guayaquil, arreglos florales guayaquil, flores a domicilio guayaquil",
+    "Compra flores y regalos en Guayaquil, o envíalos desde cualquier país con Zelle o PayPal. Entrega a domicilio, pagos seguros y confirmación por WhatsApp.",
+  keywords: "flores en guayaquil, floreria guayaquil, ramos de flores guayaquil, arreglos florales guayaquil, flores a domicilio guayaquil, pagar con zelle guayaquil, flores guayaquil paypal",
   path: "/",
   robots: INDEXABLE_ROBOTS,
   image: DEFAULT_SEO_IMAGE,
