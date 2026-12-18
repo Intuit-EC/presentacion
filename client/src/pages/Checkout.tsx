@@ -1563,7 +1563,15 @@ export default function Checkout() {
                 <p className="rounded-2xl bg-[#FBF7FD] p-4 text-sm font-bold text-[#4A3362]">
                   Selecciona el sector para calcular el envío y completa los datos para coordinar la entrega.
                 </p>
-                <div className="grid grid-cols-1 gap-5">
+                {!checkoutReadiness.senderComplete && (
+                  <div className="rounded-2xl border border-[#DCC5E8] bg-[#FBF7FD] p-4 text-sm font-black text-[#4A3362] sm:text-base">
+                    Completa tu nombre, correo y teléfono en "Quién envía" para continuar.
+                  </div>
+                )}
+                <fieldset
+                  disabled={!checkoutReadiness.senderComplete}
+                  className="m-0 grid grid-cols-1 gap-5 border-0 p-0 disabled:opacity-50"
+                >
                   <label className="checkout-field">
                     <span>
                       <User className="h-5 w-5" /> Nombre de la persona *
@@ -1674,7 +1682,7 @@ export default function Checkout() {
                       placeholder="Referencias, indicaciones o detalles especiales"
                     />
                   </label>
-                </div>
+                </fieldset>
               </div>
 
               <div
@@ -1686,7 +1694,7 @@ export default function Checkout() {
                 </h3>
                 {!checkoutReadiness.canChoosePayment ? (
                   <div className="rounded-2xl border border-[#DCC5E8] bg-[#FBF7FD] p-4 text-sm font-black text-[#4A3362] sm:text-base">
-                    Puedes revisar y elegir el método ahora. Antes de confirmar te indicaremos cualquier dato obligatorio que falte.
+                    Completa tus datos y los de quien recibe para elegir el método de pago.
                   </div>
                 ) : null}
                 <a
@@ -1698,7 +1706,10 @@ export default function Checkout() {
                   <MessageSquare className="h-4 w-4" />
                   Tengo dudas sobre el pago
                 </a>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <fieldset
+                  disabled={!checkoutReadiness.canChoosePayment}
+                  className="m-0 grid grid-cols-1 gap-4 border-0 p-0 disabled:opacity-50 sm:grid-cols-2"
+                >
                   {PAYMENT_METHODS.map(({ label, description, trustLabel, Icon }) => {
                     const availability = label === "PayPal" || label === "Payphone"
                       ? onlinePaymentAvailability[label]
@@ -1763,7 +1774,7 @@ export default function Checkout() {
                       </button>
                     );
                   })}
-                </div>
+                </fieldset>
 
                 <AnimatePresence mode="wait">
                   <motion.div

@@ -162,9 +162,11 @@
   width: 100%;
   height: 100vh;
   flex-direction: column;
-  background: rgb(253 248 255 / 0.95);
+  /* backdrop-filter no se compone de forma confiable en todos los navegadores;
+     con un fondo semitransparente eso dejaba leerse el texto de la pagina de
+     atras, mezclado con los enlaces del menu. Solido evita esa mezcla siempre. */
+  background: #fdf8ff;
   padding: 2rem;
-  backdrop-filter: blur(18px);
 }
 
 .site-nav-mobile-menu-head {

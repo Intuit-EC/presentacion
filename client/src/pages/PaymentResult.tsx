@@ -241,7 +241,7 @@ export default function PaymentResult() {
 
   if (status === "success") {
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center px-6">
+      <div className="min-h-screen bg-[#FBF7FD] flex items-center justify-center px-6">
         <Seo
           title="Pago exitoso | DIFIORI"
           description="Resultado del proceso de pago."
