@@ -51,6 +51,37 @@
   position: relative;
 }
 
+.home-catalog-intro-text {
+  display: grid;
+  gap: 1rem;
+  align-content: center;
+}
+
+.home-catalog-intro-gallery {
+  /* order -1 cambia el orden de pintado: sin z-index el brillo ::before
+     quedaba encima de las fotos en movil. */
+  z-index: 1;
+  order: -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.home-catalog-intro-photo {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid rgb(122 81 150 / 0.12);
+  border-radius: 1rem;
+  background: radial-gradient(130% 130% at 50% 50%, #fff 55%, #f3eafd 100%);
+}
+
+.home-catalog-intro-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .home-catalog-intro-kicker {
   display: block;
   margin-bottom: 0.45rem;
@@ -321,13 +352,30 @@
 
 @media (min-width: 768px) {
   .home-catalog-intro {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: center;
+    gap: 1.75rem;
     padding: 1.6rem 1.7rem;
   }
 
-  .home-catalog-intro-trust {
-    grid-column: 1 / -1;
+  .home-catalog-intro-gallery {
+    order: 0;
+    grid-template-columns: 1.3fr 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    height: clamp(16rem, 26vw, 23rem);
+  }
+
+  .home-catalog-intro-photo {
+    aspect-ratio: auto;
+  }
+
+  .home-catalog-intro-photo:first-child {
+    grid-row: span 2;
+  }
+
+  /* La celda alta deja franjas vacias con contain; cover llena la vitrina. */
+  .home-catalog-intro-photo:first-child img {
+    object-fit: cover;
   }
 
   .home-collection-grid {

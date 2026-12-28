@@ -14,6 +14,7 @@ import {
   getCategoryPath,
   getCategorySlug,
   getNumericPriceValue,
+  getProductPath,
 } from "@shared/catalog";
 import "./home-catalog.css";
 
@@ -88,14 +89,17 @@ export function HomeCatalogSection() {
     [allProducts],
   );
 
-  return (
-    <section className="home-catalog-section">
-      <aside className="home-catalog-sidebar">
-        <CategorySidebar variant="link" enabled />
-      </aside>
+  // Flores primero y, si se puede, productos que no se repiten en "Los más pedidos".
+  const isFloral = (product: (typeof allProducts)[number]) =>
+    /flor|ramo|rosa|girasol|bouquet|tulip|orqu/i.test(`${product.category} ${product.name}`);
+  const heroProducts = [...allProducts.slice(HOME_FEATURED_PRODUCTS), ...featuredProducts]
+    .sort((a, b) => Number(isFloral(b)) - Number(isFloral(a)))
+    .slice(0, 3);
 
-      <main className="home-catalog-main">
-        <div className="home-catalog-intro">
+  return (
+    <>
+      <div className="home-catalog-intro">
+        <div className="home-catalog-intro-text">
           <div>
             <span className="home-catalog-intro-kicker">Flores y regalos en Guayaquil</span>
             <h1 className="home-catalog-intro-title">Flores y regalos en Guayaquil, listos para sorprender</h1>
@@ -130,7 +134,32 @@ export function HomeCatalogSection() {
             <span><MessageCircleMore aria-hidden="true" /> Confirmación por WhatsApp</span>
           </div>
         </div>
+        {heroProducts.length > 0 ? (
+          <div className="home-catalog-intro-gallery">
+            {heroProducts.map((product) => (
+              <Link key={product.id} href={getProductPath(product)} className="home-catalog-intro-photo">
+                <img
+                  src={product.image}
+                  srcSet={getResponsiveImageSrcSet(product.image, [320, 480, 640])}
+                  sizes="(min-width: 768px) 30vw, 30vw"
+                  alt={product.name}
+                  loading="eager"
+                  decoding="async"
+                  width={480}
+                  height={480}
+                />
+              </Link>
+            ))}
+          </div>
+        ) : null}
+      </div>
 
+      <section className="home-catalog-section">
+        <aside className="home-catalog-sidebar">
+          <CategorySidebar variant="link" enabled />
+        </aside>
+
+        <main className="home-catalog-main">
         <div id="catalogo" className="home-catalog-header">
           <div className="home-catalog-line" />
           <h2 className="home-catalog-title">Nuestras colecciones</h2>
@@ -211,7 +240,8 @@ export function HomeCatalogSection() {
             Ver colección completa
           </Link>
         </div>
-      </main>
-    </section>
+        </main>
+      </section>
+    </>
   );
 }

@@ -7,7 +7,6 @@
   background: rgb(255 255 255 / 0.96);
   box-shadow: 0 8px 28px rgb(74 51 98 / 0.06);
   backdrop-filter: blur(18px) saturate(1.15);
-  padding-block: 1rem;
 }
 
 .site-nav-shell {
@@ -83,7 +82,7 @@
   font-size: clamp(1.2rem, 1.55vw, 1.7rem);
   font-weight: 900;
   line-height: 1.05;
-  white-space: nowrap;
+  text-wrap: balance;
   transition: color 180ms ease, transform 180ms ease;
 }
 
@@ -217,10 +216,6 @@
 }
 
 @media (min-width: 640px) {
-  .site-nav {
-    padding-block: 1.25rem;
-  }
-
   .site-nav-mobile {
     grid-template-columns: 52px minmax(0, 1fr) auto;
     gap: 0.75rem;
@@ -241,10 +236,6 @@
 }
 
 @media (min-width: 1024px) {
-  .site-nav {
-    padding-block: 1.75rem;
-  }
-
   .site-nav-shell {
     padding-inline: 2rem;
   }
@@ -280,6 +271,31 @@
   }
 }
 
+/* A este ancho la columna derecha (enlaces + iconos) no cabía y se montaba
+   sobre el subtítulo del logo. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .site-nav-desktop {
+    grid-template-columns: minmax(0, 1fr) 210px minmax(0, 1fr);
+  }
+
+  .site-nav-brand-logo {
+    max-width: 210px;
+  }
+
+  .site-nav-desktop-right {
+    gap: 0.75rem;
+  }
+
+  .site-nav-link {
+    letter-spacing: 0.08em;
+  }
+
+  .site-nav-actions {
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+  }
+}
+
 @media (min-width: 1280px) {
   .site-nav-phrase {
     max-width: 30rem;
@@ -296,10 +312,6 @@
 }
 
 @media (min-width: 1440px) {
-  .site-nav {
-    padding-block: 2rem;
-  }
-
   .site-nav-shell {
     padding-inline: 3rem;
   }

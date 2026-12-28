@@ -13,7 +13,7 @@
 }
 
 .home-shell-main-catalog-first {
-  padding-top: calc(4.5rem + var(--closed-store-banner-height, 0px));
+  padding-top: calc(5.5rem + var(--closed-store-banner-height, 0px));
 }
 
 .home-discovery {
@@ -378,7 +378,7 @@
   }
 
   .home-shell-main-catalog-first {
-    padding-top: calc(8.5rem + var(--closed-store-banner-height, 0px));
+    padding-top: calc(7.75rem + var(--closed-store-banner-height, 0px));
   }
 
   .home-shell-catalog-fallback {
