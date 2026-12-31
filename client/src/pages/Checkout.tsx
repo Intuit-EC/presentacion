@@ -302,6 +302,8 @@ function resolveShippingCostBySector(
   return { cost: 0, matchedSector: "", isMatched: false };
 }
 
+const CHECKOUT_DRAFT_KEY = "difiori_checkout_draft";
+
 export default function Checkout() {
   useEffect(() => {
     void import("./checkout.css");
@@ -445,6 +447,40 @@ export default function Checkout() {
   const updateCheckoutProgress = () => {
     setFormRevision((current) => current + 1);
   };
+
+  // En móvil el navegador descarta la pestaña cuando el cliente sale a la app
+  // del banco, al WhatsApp o a la galería por el comprobante; al volver la
+  // página recarga y el formulario (no controlado) quedaba vacío.
+  const draftRestored = useRef(false);
+  useEffect(() => {
+    if (isCartLoading || orderStatus === "success") return;
+    if (!draftRestored.current) {
+      draftRestored.current = true;
+      try {
+        const draft = JSON.parse(sessionStorage.getItem(CHECKOUT_DRAFT_KEY) || "null");
+        if (!draft) return;
+        const fill = (ref: { current: HTMLInputElement | HTMLTextAreaElement | null }, value: unknown) => {
+          if (ref.current && typeof value === "string" && !ref.current.value) ref.current.value = value;
+        };
+        fill(senderNameRef, draft.senderName);
+        fill(senderEmailRef, draft.senderEmail);
+        fill(senderPhoneRef, draft.senderPhone);
+        fill(receiverNameRef, draft.receiverName);
+        fill(receiverPhoneRef, draft.receiverPhone);
+        fill(dateTimeRef, draft.deliveryDateTime);
+        fill(addressRef, draft.address);
+        fill(cardMessageRef, draft.cardMessage);
+        fill(observationsRef, draft.observations);
+        if (typeof draft.sector === "string") setSectorInput(draft.sector);
+        if (PAYMENT_METHODS.some((method) => method.label === draft.paymentMethod)) setPaymentMethod(draft.paymentMethod);
+        updateCheckoutProgress();
+      } catch {
+        sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+      }
+      return;
+    }
+    sessionStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify({ ...readCheckoutFields(), paymentMethod }));
+  }, [isCartLoading, orderStatus, formRevision, sectorInput, paymentMethod]);
 
   useEffect(() => {
     let active = true;

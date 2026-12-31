@@ -129,6 +129,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const clearCart = () => {
+    // Pedido terminado: el borrador del checkout ya no sirve.
+    sessionStorage.removeItem("difiori_checkout_draft");
     persistCartItems([]);
     setItems([]);
   };
